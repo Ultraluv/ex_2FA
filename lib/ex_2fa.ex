@@ -29,6 +29,7 @@ defmodule Ex2FA do
   """
 
   alias Ex2FA.HOTP
+  alias Ex2FA.QRCode
   alias Ex2FA.RecoveryCodes
   alias Ex2FA.TOTP
   alias Ex2FA.URI, as: OTPURI
@@ -98,6 +99,24 @@ defmodule Ex2FA do
   def hotp_uri(secret, label, counter, options \\ []) do
     options = Keyword.put_new(options, :issuer, default_issuer())
     OTPURI.hotp(secret, label, counter, options)
+  end
+
+  @doc """
+  Renders any `otpauth://` URI (or arbitrary text up to 271 bytes) as a compact
+  Unicode terminal QR code suitable for `IO.puts/1`. See `Ex2FA.QRCode.to_terminal/2`.
+  """
+  @spec to_terminal_qr(binary(), [QRCode.terminal_option()]) :: binary()
+  def to_terminal_qr(data, options \\ []) do
+    QRCode.to_terminal(data, options)
+  end
+
+  @doc """
+  Renders any `otpauth://` URI (or arbitrary text up to 271 bytes) as a
+  standalone SVG string. See `Ex2FA.QRCode.to_svg/2`.
+  """
+  @spec to_svg_qr(binary(), [QRCode.svg_option()]) :: binary()
+  def to_svg_qr(data, options \\ []) do
+    QRCode.to_svg(data, options)
   end
 
   @doc """

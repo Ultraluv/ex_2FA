@@ -39,9 +39,15 @@ config :ex_2fa, issuer: "MyApp"
 # 1. Generate a Base32 secret (10 bytes / 16 chars by default, or pass byte length e.g. 20)
 secret = Ex2FA.generate_secret()
 
-# 2. Generate a provisioning URI for QR code rendering (recommended)
+# 2. Generate a provisioning URI and print a scannable terminal QR code
 uri = Ex2FA.otpauth_uri(secret, "alice@example.com", issuer: "MyApp")
 #=> "otpauth://totp/MyApp:alice%40example.com?secret=...&issuer=MyApp"
+
+# Render directly in terminal (pure ASCII "##" / "  ", zero dependencies)
+uri |> Ex2FA.to_terminal_qr() |> IO.puts()
+
+# Or render as a standalone SVG string
+svg = Ex2FA.to_svg_qr(uri)
 
 # Legacy Google Charts QR URL (compatible with nio_google_authenticator)
 url = Ex2FA.generate_url(secret, "alice@example.com", "MyApp")
