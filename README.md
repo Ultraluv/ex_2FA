@@ -6,8 +6,9 @@ A zero-dependency Elixir Two-Factor Authentication (2FA) library built on Erlang
 
 - **Zero Runtime Dependencies** — Pure Elixir RFC 6238 (TOTP) & RFC 4226 (HOTP) powered by Erlang `:crypto`
 - **Drop-in API Compatibility** — Same function names, options, and return tuples as `nio_google_authenticator` (`Ex2FA` & `Ex2FA.Changeset`)
-- **Modern Security** — Constant-time token comparison, SHA-1 / SHA-256 / SHA-512 support, and replay-attack protection (`:since` / `:last_used_at` / `:last_step`)
-- **Standard Provisioning URIs** — `otpauth://totp/...` and `otpauth://hotp/...` URIs (`Ex2FA.otpauth_uri/3`, `Ex2FA.hotp_uri/4`), while keeping `Ex2FA.generate_url/3` for backward compatibility
+- **Dynamic TOTP / HOTP Switching** — Use a single shared secret and switch between `:totp` and `:hotp` at runtime via `Ex2FA.OTP`
+- **Modern Security** — Constant-time token comparison, SHA-1 / SHA-256 / SHA-512 support, `DateTime`/`NaiveDateTime` support, and replay-attack protection (`:since` / `:last_used_at` / `:last_step`)
+- **Standard Provisioning URIs & Built-in QR Codes** — `otpauth://totp/...` and `otpauth://hotp/...` URIs, pure-Elixir ASCII terminal QR codes (`Ex2FA.to_terminal_qr/2`) and SVG QR codes (`Ex2FA.to_svg_qr/2`), plus `Ex2FA.generate_url/3` for backward compatibility
 - **Recovery / Backup Codes** — Generate, SHA-256 hash, and validate single-use backup codes (`Ex2FA.RecoveryCodes`)
 - **Optional Ecto 3 Integration** — `Ex2FA.Changeset` is automatically compiled when `:ecto` is present in your project
 
@@ -18,7 +19,7 @@ Add `ex_2fa` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:ex_2fa, "~> 0.1.0"}
+    {:ex_2fa, "~> 0.1.2"}
   ]
 end
 ```
@@ -94,6 +95,48 @@ token = Ex2FA.generate_hotp(secret, 0)
 # Store `matched_counter + 1` as the user's next expected counter
 ```
 
+## Dynamic TOTP / HOTP Switching (`Ex2FA.OTP`)
+
+Use a single shared `secret` and dynamically switch between `:totp` and `:hotp` via `:mode`:
+
+```elixir
+# TOTP mode
+totp_code = Ex2FA.OTP.generate(secret, mode: :totp)
+{:ok, %{mode: :totp, last_step: step}} =
+  Ex2FA.OTP.verify(secret, totp_code, mode: :totp, last_step: user.totp_last_step, window: 1)
+
+# Switch the same secret to HOTP mode
+hotp_code = Ex2FA.OTP.generate(secret, mode: :hotp, counter: user.hotp_counter)
+{:ok, %{mode: :hotp, matched_counter: _m, next_counter: next_counter}} =
+  Ex2FA.OTP.verify(secret, hotp_code, mode: :hotp, counter: user.hotp_counter, window: 5)
+
+# Unified URI & QR helpers
+Ex2FA.OTP.uri(secret, "alice@example.com", mode: :hotp, counter: next_counter, issuer: "MyApp")
+Ex2FA.OTP.to_terminal_qr(secret, "alice@example.com", mode: :totp, issuer: "MyApp") |> IO.puts()
+```
+
+## Terminal & SVG QR Codes (`Ex2FA.QRCode`)
+
+Render any `otpauth://` URI (up to 271 bytes, ISO/IEC 18004 Versions 1..10) with zero dependencies:
+
+```elixir
+uri = Ex2FA.otpauth_uri(secret, "alice@example.com", issuer: "MyApp")
+
+# Pure ASCII terminal QR code (default dark: "##", light: "  ")
+uri |> Ex2FA.to_terminal_qr() |> IO.puts()
+
+# Customize characters or invert colors
+uri |> Ex2FA.to_terminal_qr(dark: "#$", light: "  ", quiet_zone: 2) |> IO.puts()
+
+# Solid ANSI color blocks (for ANSI-capable terminals)
+uri
+|> Ex2FA.to_terminal_qr(dark: "\e[40m  \e[0m", light: "\e[47m  \e[0m")
+|> IO.puts()
+
+# Standalone SVG
+svg = Ex2FA.to_svg_qr(uri, module_size: 8, dark_color: "#000000", light_color: "#ffffff")
+```
+
 ## Recovery / Backup Codes
 
 ```elixir
@@ -161,19 +204,27 @@ Runnable example scripts are located in `examples/`:
 mix run examples/totp_basic.exs
 mix run examples/replay_protection.exs
 mix run examples/hotp_resync.exs
+mix run examples/dynamic_otp_mode.exs
+mix run examples/terminal_qr.exs
 mix run examples/recovery_codes.exs
 mix run examples/nio_migration.exs
 ```
 
-## Testing & Fuzzing
+## Testing, Fuzzing & Static Analysis
 
-Run the full ExUnit test suite (including RFC 4226 / RFC 6238 vectors and fuzz tests):
+Run the full ExUnit test suite (100% coverage, RFC 4226 / RFC 6238 vectors, doctests, and fuzz tests):
 
 ```bash
-mix test
+mix test --warnings-as-errors --cover
 ```
 
-Run only the ExUnit fuzz suite with custom iterations and a reproducible seed:
+Run Dialyzer static analysis:
+
+```bash
+mix dialyzer
+```
+
+Run only the ExUnit fuzz suite (including cross-language Python differential & stateful model fuzzing):
 
 ```bash
 FUZZ_ITERATIONS=2000 FUZZ_SEED=42 mix test --only fuzz

@@ -1,7 +1,7 @@
 defmodule Ex2FA.MixProject do
   use Mix.Project
 
-  @version "0.1.1"
+  @version "0.1.2"
   @source_url "https://github.com/Ultraluv/ex_2FA"
 
   def project do
@@ -42,8 +42,9 @@ defmodule Ex2FA.MixProject do
   defp description do
     """
     A zero-dependency Elixir Two-Factor Authentication (2FA) library supporting
-    TOTP (RFC 6238), HOTP (RFC 4226), otpauth:// URIs, recovery codes, and Ecto
-    Changeset helpers, with full API compatibility for nio_google_authenticator.
+    TOTP (RFC 6238), HOTP (RFC 4226), dynamic TOTP/HOTP switching, otpauth://
+    URIs, terminal & SVG QR codes, recovery codes, and optional Ecto Changeset
+    helpers, with full API compatibility for nio_google_authenticator.
     """
   end
 
